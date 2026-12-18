@@ -20,41 +20,138 @@ $('search').oninput=renderHistory;
 window.editRecord=id=>{let x=records.find(r=>r.id===id);if(!x)return;$('editId').value=x.id;$('shipDate').value=x.date;$('orderNo').value=x.order;$('recipient').value=x.recipient;$('recipientPhone').value=x.phone;$('recipientAddress').value=x.address;$('tracking').value=x.tracking;$('status').value=x.status;$('note').value=x.note;$('lines').innerHTML='';x.items.forEach(addLine);$('formTitle').textContent='แก้ไขใบส่งสินค้า';tab('create');window.scrollTo(0,0)};
 window.deleteRecord=id=>{if(confirm('ยืนยันลบใบส่งสินค้านี้?')){records=records.filter(r=>r.id!==id);save()}};
 window.choosePrint=id=>{let p=prompt('พิมพ์รูปแบบใด? พิมพ์ a4, 58, 80 หรือ label','a4');if(p&&['a4','58','80','label'].includes(p.toLowerCase()))printRecord(id,p.toLowerCase());else if(p)alert('กรุณาเลือก a4, 58, 80 หรือ label')};
+
+function makeReceiptImage(x,paper){
+ return new Promise((resolve,reject)=>{
+  const mm={a4:190,"58":48,"80":72,label:100};
+  const width={a4:718,"58":181,"80":272,label:378}[paper]||718;
+  const scale=3, pad=paper==="58"?13:paper==="80"?18:34;
+  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+  const W=width,HUGE=3200;
+  canvas.width=W*scale;canvas.height=HUGE*scale;
+  ctx.scale(scale,scale);
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,HUGE);
+  ctx.fillStyle="#111";ctx.strokeStyle="#111";ctx.textBaseline="top";
+  const fontFamily='"Arial","Leelawadee UI","Tahoma",sans-serif';
+  let y=pad;
+  const fontSize=paper==="58"?12:paper==="80"?15:paper==="label"?17:20;
+  const lineH=fontSize*1.55;
+  function text(t,x,y,size=fontSize,bold=false,align="left"){
+   ctx.font=`${bold?"700":"400"} ${size}px ${fontFamily}`;
+   ctx.textAlign=align;ctx.fillText(String(t??""),x,y);
+  }
+  function wrap(t,x,y,maxW,size=fontSize,bold=false){
+   ctx.font=`${bold?"700":"400"} ${size}px ${fontFamily}`;
+   const words=String(t??"").split(/\s+/);let line="";
+   for(const word of words){
+    const test=line?line+" "+word:word;
+    if(ctx.measureText(test).width>maxW&&line){text(line,x,y,size,bold);y+=lineH;line=word;}
+    else line=test;
+   }
+   if(line){text(line,x,y,size,bold);y+=lineH;}
+   return y;
+  }
+  function dash(){
+   ctx.save();ctx.setLineDash([7,6]);ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(pad,y+3);ctx.lineTo(W-pad,y+3);ctx.stroke();ctx.restore();y+=16;
+  }
+  function solid(){
+   ctx.beginPath();ctx.lineWidth=1;ctx.moveTo(pad,y+2);ctx.lineTo(W-pad,y+2);ctx.stroke();y+=12;
+  }
+  function cat(cx,cy,size){
+   ctx.save();ctx.translate(cx,cy);ctx.scale(size/64,size/64);
+   ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(12,25);ctx.lineTo(9,7);ctx.lineTo(26,16);ctx.quadraticCurveTo(32,13,38,16);ctx.lineTo(55,7);ctx.lineTo(52,26);ctx.quadraticCurveTo(63,40,53,52);ctx.quadraticCurveTo(32,66,11,52);ctx.quadraticCurveTo(1,40,12,25);ctx.stroke();
+   ctx.beginPath();ctx.arc(23,34,1.7,0,Math.PI*2);ctx.arc(41,34,1.7,0,Math.PI*2);ctx.fill();
+   ctx.beginPath();ctx.moveTo(29,41);ctx.lineTo(32,43);ctx.lineTo(35,41);ctx.stroke();
+   ctx.beginPath();ctx.arc(32,43,7,0.2,Math.PI-0.2);ctx.stroke();ctx.restore();
+  }
+  function center(t,size=fontSize,bold=false){
+   text(t,W/2,y,size,bold,"center");y+=size*1.55;
+  }
+  function row(left,right,size=fontSize,bold=false){
+   text(left,pad,y,size,bold,"left");text(right,W-pad,y,size,bold,"right");y+=size*1.6;
+  }
+  function sectionLabel(t){
+   text(t,pad,y,fontSize,true);y+=lineH;
+  }
+
+  if(paper==="label"){
+   center("♡ ร้านเหม่งน้อย แฮนด์เมด ♡",fontSize+3,true);
+   center("ใบปะหน้าพัสดุ",fontSize+1,true);dash();
+   sectionLabel("ผู้ส่ง");
+   y=wrap(settings.senderName||"ร้านเหม่งน้อย แฮนด์เมด",pad,y,W-pad*2,fontSize,true);
+   y=wrap(settings.senderPhone||"088-972-8281",pad,y,W-pad*2);
+   y=wrap(settings.senderAddress||"",pad,y,W-pad*2);dash();
+   sectionLabel("ผู้รับ");
+   y=wrap(x.recipient,pad,y,W-pad*2,fontSize,true);
+   y=wrap(x.phone,pad,y,W-pad*2);
+   y=wrap(x.address,pad,y,W-pad*2);dash();
+   row("เลขออเดอร์",x.order,fontSize,true);
+   row("เลขพัสดุ",x.tracking||"-",fontSize,true);
+  }else{
+   cat(pad+13,y+13,26);cat(W-pad-13,y+13,26);
+   center("♡ ร้านเหม่งน้อย แฮนด์เมด ♡",fontSize+2,true);
+   center("ใบส่งสินค้า / ใบแจ้งยอดชำระ",fontSize);
+   dash();
+   const items=x.items||[];
+   items.forEach((it,i)=>{
+    const name=String(it.name||"สินค้า");
+    y=wrap(name,pad,y,W-pad*2,fontSize+1,true);
+    row("จำนวน",`${it.qty} ชิ้น`);
+    row("ราคา",`${money(it.price)} / ชิ้น`);
+    row("ยอดรวม",money(it.qty*it.price),fontSize,true);
+    if(i<items.length-1)solid();
+   });
+   dash();
+   row("ยอดรวมสุทธิ",money(x.total),fontSize+2,true);
+   dash();
+   sectionLabel("ชื่อบัญชี : นิรากร เกวียนวงษ์");
+   sectionLabel("เลขบัญชี : 524-2-210-397");
+   sectionLabel("ธนาคาร : กสิกรไทย");
+   sectionLabel("ชื่อไลน์ : เหม่งน้อย");
+   sectionLabel("เบอร์โทร : 088-972-8281");
+   dash();
+   center("≽ PromptPay ≼",fontSize+1,true);
+   const qr=new Image();
+   qr.onload=()=>{
+    const qrSize=Math.min(W-pad*2,paper==="58"?145:paper==="80"?205:280);
+    ctx.drawImage(qr,(W-qrSize)/2,y,qrSize,qrSize);y+=qrSize+12;
+    cat(pad+13,y+12,25);cat(W-pad-13,y+12,25);
+    center("ขอบคุณที่อุดหนุนนะคะ ♡",fontSize+1,true);
+    dash();
+    center(`เลขที่ออเดอร์ ${x.order} · ${x.date}`,fontSize-1);
+    if(x.tracking)center(`เลขพัสดุ ${x.tracking}`,fontSize-1);
+    finish();
+   };
+   qr.onerror=()=>reject(new Error("ไม่สามารถโหลดภาพ QR PromptPay ได้"));
+   qr.src="./promptpay-qr.png";
+   return;
+  }
+  finish();
+
+  function finish(){
+   const finalHeight=Math.ceil((y+pad)*scale);
+   const out=document.createElement("canvas");
+   out.width=canvas.width;out.height=finalHeight;
+   out.getContext("2d").drawImage(canvas,0,0,canvas.width,finalHeight,0,0,canvas.width,finalHeight);
+   resolve({data:out.toDataURL("image/png"),widthMm:mm[paper]||190});
+  }
+ });
+}
 function printRecord(id,paper){
  let x=records.find(r=>r.id===id);if(!x)return;
- const cat=`<svg class="cat-doodle" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 25 9 7l17 9q6-2 12 0l17-9-3 19q5 7 3 17-4 15-25 15T5 42q-2-10 7-17Z" fill="none" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M22 34h1m18 0h1M26 44q6 6 12 0M4 37l13 2m-12 5 13-1m42-6-13 2m12 5-13-1" stroke="#111" stroke-width="2.5" stroke-linecap="round"/><path d="m30 39 2-2 2 2-2 2Z" fill="#111"/></svg>`;
- let sender=`<div><b>${esc(settings.senderName||'ร้านเหม่งน้อย แฮนด์เมด')}</b><br>${esc(settings.senderPhone||'088-972-8281')}<br>${esc(settings.senderAddress||'')}</div>`;
- let receiver=`<div><b>${esc(x.recipient)}</b><br>${esc(x.phone)}<br>${esc(x.address).replace(/\n/g,'<br>')}</div>`;
- let productBlocks=x.items.map(a=>`<div class="product-block"><div class="product-name">${esc(a.name)}</div><div class="receipt-row"><span>จำนวน</span><span>${a.qty} ชิ้น</span></div><div class="receipt-row"><span>ราคา</span><span>${money(a.price)} / ชิ้น</span></div><div class="receipt-row total-row"><span>ยอดรวม</span><span>${money(a.qty*a.price)}</span></div></div>`).join('');
- let label=paper==='label';
- let content=label
- ? `<div class="paper-label"><div class="receipt-head">♡ ร้านเหม่งน้อย แฮนด์เมด ♡</div><div class="receipt-sub">ใบปะหน้าพัสดุ</div><div class="dash"></div><div class="label-block"><b>ผู้ส่ง</b>${sender}</div><div class="label-block"><b>ผู้รับ</b>${receiver}</div><div class="p-section"><div class="p-row"><b>เลขออเดอร์</b><b>${esc(x.order)}</b></div><div class="p-row"><b>เลขพัสดุ</b><b>${esc(x.tracking||'-')}</b></div></div></div>`
- : `<div class="paper-${paper} receipt-wrap">
- <div class="receipt-catline">${cat}<div class="receipt-head">♡ ร้านเหม่งน้อย แฮนด์เมด ♡</div>${cat}</div>
- <div class="receipt-catline"><div class="receipt-sub">ใบส่งสินค้า / ใบแจ้งยอดชำระ</div></div>
- <div class="dash"></div>
- ${productBlocks}
- <div class="receipt-row total-row"><span>ยอดรวมสุทธิ</span><span>${money(x.total)}</span></div>
- <div class="dash"></div>
- <div class="payment-detail">
- <div>ชื่อบัญชี : นิรากร เกวียนวงษ์</div>
- <div>เลขบัญชี : 524-2-210-397</div>
- <div>ธนาคาร : กสิกรไทย</div>
- <div>ชื่อไลน์ : เหม่งน้อย</div>
- <div>เบอร์โทร : 088-972-8281</div>
- </div>
- <div class="dash"></div>
- <div class="payment"><div style="font-size:1.15em">≽ PromptPay ≼</div><img src="./promptpay-qr.png" alt="QR PromptPay"></div>
- <div class="thanks">${cat}<span>ขอบคุณที่อุดหนุนนะคะ ♡</span>${cat}</div>
- <div class="dash"></div>
- <div style="text-align:center;font-size:.85em;margin-top:5px">เลขที่ออเดอร์ ${esc(x.order)} · ${esc(x.date)}</div>
- ${x.tracking?`<div style="text-align:center;font-size:.85em">เลขพัสดุ ${esc(x.tracking)}</div>`:''}
- </div>`;
- $('printArea').innerHTML=content;
- document.body.classList.add('printing');
- const img=$('printArea').querySelector('img');
- const doPrint=()=>{window.print();setTimeout(()=>document.body.classList.remove('printing'),700)};
- if(img&&!img.complete)img.onload=doPrint;else doPrint();
+ makeReceiptImage(x,paper).then(result=>{
+  const area=$("printArea");
+  area.innerHTML="";
+  const img=document.createElement("img");
+  img.alt="ใบเสร็จร้านเหม่งน้อย";
+  img.style.cssText=`display:block;width:${paper==="a4"?"190mm":result.widthMm+"mm"};max-width:100%;height:auto;margin:0 auto`;
+  img.onload=()=>setTimeout(()=>window.print(),150);
+  img.onerror=()=>{document.body.classList.remove("printing");alert("ไม่สามารถเตรียมภาพใบเสร็จสำหรับพิมพ์ได้");};
+  area.appendChild(img);
+  document.body.classList.add("printing");
+  img.src=result.data;
+  setTimeout(()=>document.body.classList.remove("printing"),5000);
+ }).catch(err=>alert("สร้างภาพใบเสร็จไม่สำเร็จ: "+err.message));
 }
 window.printRecord=printRecord;
 $('saveSettings').onclick=()=>{settings={senderName:$('senderName').value.trim(),senderPhone:$('senderPhone').value.trim(),senderAddress:$('senderAddress').value.trim(),defaultPaper:$('defaultPaper').value};localStorage.setItem(SETTINGS,JSON.stringify(settings));renderHistory();alert('บันทึกข้อมูลผู้ส่งแล้ว')};
