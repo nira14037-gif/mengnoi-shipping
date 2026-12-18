@@ -31,107 +31,78 @@ function makeReceiptImage(x,paper){
   const width={a4:718,"58":181,"80":272}[paper]||718;
   const scale=3,pad=paper==="58"?18:paper==="80"?25:42;
   const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
-  const W=width,HUGE=4200;
+  const W=width,HUGE=3400;
   canvas.width=W*scale;canvas.height=HUGE*scale;ctx.scale(scale,scale);
   ctx.fillStyle="#fff";ctx.fillRect(0,0,W,HUGE);
   ctx.fillStyle="#111";ctx.strokeStyle="#111";ctx.textBaseline="top";
   const family='"Arial","Leelawadee UI","Tahoma",sans-serif';
-  const fs=paper==="58"?11:paper==="80"?14:19;
+  const fs=paper==="58"?11:paper==="80"?14:19,lineH=fs*1.55;
   let y=pad;
   function txt(t,xx,yy,size=fs,bold=false,align="left"){
    ctx.font=`${bold?"700":"400"} ${size}px ${family}`;ctx.textAlign=align;ctx.fillText(String(t??""),xx,yy);
   }
-  // Wrap by Thai characters so long Thai words never spill beyond the paper.
   function wrap(t,xx,yy,maxW,size=fs,bold=false){
    ctx.font=`${bold?"700":"400"} ${size}px ${family}`;
-   const paragraphs=String(t??"").split("\n");
-   for(const para of paragraphs){
-    let line="";
-    for(const ch of Array.from(para)){
-     const test=line+ch;
-     if(ctx.measureText(test).width>maxW&&line){
-      txt(line,xx,yy,size,bold);yy+=size*1.42;line=ch;
-     }else line=test;
-    }
-    if(line){txt(line,xx,yy,size,bold);yy+=size*1.42;}
+   let words=String(t??"").split(/\s+/),line="";
+   for(let word of words){
+    let test=line?line+" "+word:word;
+    if(ctx.measureText(test).width>maxW && line){txt(line,xx,yy,size,bold);yy+=size*1.45;line="";}
+    if(ctx.measureText(word).width>maxW){
+     let part="";
+     for(const ch of word){
+      if(ctx.measureText(part+ch).width>maxW&&part){txt(part,xx,yy,size,bold);yy+=size*1.45;part=ch;}
+      else part+=ch;
+     }
+     line=part;
+    }else line=line?line+" "+word:word;
    }
+   if(line){txt(line,xx,yy,size,bold);yy+=size*1.45;}
    return yy;
   }
   function dash(){
-   ctx.save();ctx.setLineDash([5,4]);ctx.lineWidth=1.15;
-   ctx.beginPath();ctx.moveTo(pad,y+2);ctx.lineTo(W-pad,y+2);ctx.stroke();ctx.restore();y+=12;
-  }
-  function dotted(){
-   ctx.save();ctx.setLineDash([1,3]);ctx.lineWidth=1;
-   ctx.beginPath();ctx.moveTo(pad,y+1);ctx.lineTo(W-pad,y+1);ctx.stroke();ctx.restore();y+=7;
-  }
-  function solid(){
-   ctx.save();ctx.setLineDash([]);ctx.lineWidth=1;
-   ctx.beginPath();ctx.moveTo(pad,y+1);ctx.lineTo(W-pad,y+1);ctx.stroke();ctx.restore();y+=8;
+   ctx.save();ctx.setLineDash([6,5]);ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(pad,y+2);ctx.lineTo(W-pad,y+2);ctx.stroke();ctx.restore();y+=14;
   }
   function row(l,r,size=fs,bold=false){
-   txt(l,pad,y,size,bold);txt(r,W-pad,y,size,bold,"right");y+=size*1.48;
+   txt(l,pad,y,size,bold);txt(r,W-pad,y,size,bold,"right");y+=size*1.55;
   }
-  function center(t,size=fs,bold=false){txt(t,W/2,y,size,bold,"center");y+=size*1.45;}
-  function heart(cx,cy,size){
-   ctx.save();ctx.font=`${size}px ${family}`;ctx.textAlign="center";ctx.fillText("♡",cx,cy);ctx.restore();
-  }
+  function center(t,size=fs,bold=false){txt(t,W/2,y,size,bold,"center");y+=size*1.5;}
   function cat(cx,cy,s){
-   ctx.save();ctx.translate(cx,cy);ctx.scale(s/34,s/34);ctx.lineWidth=1.5;
+   ctx.save();ctx.translate(cx,cy);ctx.scale(s/34,s/34);ctx.lineWidth=1.6;
    ctx.beginPath();ctx.moveTo(7,13);ctx.lineTo(5,3);ctx.lineTo(14,8);ctx.quadraticCurveTo(17,6,20,8);ctx.lineTo(29,3);ctx.lineTo(27,14);ctx.quadraticCurveTo(34,23,27,29);ctx.quadraticCurveTo(17,35,7,29);ctx.quadraticCurveTo(1,23,7,13);ctx.stroke();
-   ctx.beginPath();ctx.arc(13,19,1,0,Math.PI*2);ctx.arc(22,19,1,0,Math.PI*2);ctx.stroke();
-   ctx.beginPath();ctx.moveTo(15,24);ctx.lineTo(17,25);ctx.lineTo(19,24);ctx.stroke();
-   ctx.beginPath();ctx.moveTo(7,21);ctx.lineTo(1,20);ctx.moveTo(7,24);ctx.lineTo(1,25);ctx.moveTo(27,21);ctx.lineTo(33,20);ctx.moveTo(27,24);ctx.lineTo(33,25);ctx.stroke();
-   ctx.restore();
+   ctx.beginPath();ctx.arc(13,19,1,0,7);ctx.arc(22,19,1,0,7);ctx.stroke();ctx.beginPath();ctx.moveTo(15,24);ctx.lineTo(17,25);ctx.lineTo(19,24);ctx.stroke();ctx.restore();
   }
-  // Header: exactly the open, borderless receipt style in the supplied sample.
-  heart(pad+7,y+1,fs+7);
-  heart(W-pad-7,y+1,fs+7);
-  center("ร้านเหม่งน้อย แฮนด์เมด",fs+3,true);
-  const subY=y+1;
-  cat(pad+3,subY+2,18);
-  cat(W-pad-3,subY+2,18);
-  txt("ใบส่งสินค้า / ใบแจ้งยอดชำระ",W/2,subY+4,Math.max(8,fs-2),false,"center");
-  y+=fs*2.0;
-  dash();
-
-  // One product gets a prominent centered title; multiple products are listed cleanly.
-  if((x.items||[]).length===1){
-   const it=x.items[0];
-   y=wrap(it.name||"สินค้า",pad,y,W-pad*2,fs+4,true);
-   solid();
-   row("จำนวน",`${it.qty} ชิ้น`,fs+1,false);dotted();
-   row("ราคา",`${money(it.price)} / ชิ้น`,fs+1,false);dotted();
-   row("ยอดรวม",money(it.qty*it.price),fs+2,true);
-  }else{
-   (x.items||[]).forEach((it,i)=>{
-    y=wrap(it.name||"สินค้า",pad,y,W-pad*2,fs+1,true);
-    row("จำนวน",`${it.qty} ชิ้น`);
-    row("ราคา",`${money(it.price)} / ชิ้น`);
-    row("ยอดรวม",money(it.qty*it.price),fs+1,true);
-    if(i<(x.items||[]).length-1)solid();
-   });
+  function frame(){
+   ctx.save();ctx.strokeStyle="#222";ctx.lineWidth=1.2;ctx.setLineDash([6,5]);ctx.strokeRect(7,7,W-14,Math.min(HUGE-14, y+pad-4));ctx.restore();
   }
+  if(paper==="label"){
+   reject(new Error("โปรดใช้ตัวสร้างฉลากแยกสองใบ"));
+   return;
+  }
+  // Header illustrations sit above the text area, never over the lettering.
+  center("♡ ร้านเหม่งน้อย แฮนด์เมด ♡",fs+2,true);
+  center("ใบส่งสินค้า / ใบแจ้งยอดชำระ",fs,false);
   dash();
-  ["ชื่อบัญชี : นิราภร เกวียนวงษ์","เลขบัญชี : 524-2-210-397","ธนาคาร : กสิกรไทย","ชื่อไลน์ : เหม่งน้อย","เบอร์โทร : 088-972-8281"].forEach(t=>{y=wrap(t,pad,y,W-pad*2,fs+1,false);});
-  dash();
-  center("≽ PromptPay ≼",fs+2,false);
+  (x.items||[]).forEach((it,i)=>{
+   y=wrap(it.name||"สินค้า",pad,y,W-pad*2,fs+1,true);
+   row("จำนวน",`${it.qty} ชิ้น`);
+   row("ราคา",`${money(it.price)} / ชิ้น`);
+   row("ยอดรวม",money(it.qty*it.price),fs+1,true);
+   if(i<(x.items||[]).length-1)dash();
+  });
+  dash();row("ยอดรวมสุทธิ",money(x.total),fs+2,true);dash();
+  ["ชื่อบัญชี : นิรากร เกวียนวงษ์","เลขบัญชี : 524-2-210-397","ธนาคาร : กสิกรไทย","ชื่อไลน์ : เหม่งน้อย","เบอร์โทร : 088-972-8281"].forEach(t=>{y=wrap(t,pad,y,W-pad*2,fs,true);});
+  dash();center("≽ PromptPay ≼",fs+1,true);
   const qr=new Image();
   qr.onload=()=>{
-   const q=Math.min(W-pad*2,paper==="58"?116:paper==="80"?190:270);
-   ctx.imageSmoothingEnabled=false;
-   ctx.drawImage(qr,(W-q)/2,y,q,q);y+=q+8;
-   cat(pad+12,y+1,29);
-   cat(W-pad-41,y+1,29);
-   txt("ขอบคุณที่อุดหนุนนะคะ ♡",W/2,y+5,fs+1,false,"center");
-   y+=fs*2.0;
-   dash();
-   center(`เลขที่ออเดอร์ ${x.order} · ${x.date}`,Math.max(8,fs-1));
+   const q=Math.min(W-pad*2,paper==="58"?115:paper==="80"?190:270);
+   ctx.drawImage(qr,(W-q)/2,y,q,q);y+=q+10;
+   center("ขอบคุณที่อุดหนุนนะคะ ♡",fs+1,true);
+   dash();center(`เลขที่ออเดอร์ ${x.order} · ${x.date}`,Math.max(8,fs-1));
    if(x.tracking)center(`เลขพัสดุ ${x.tracking}`,Math.max(8,fs-1));
-   const h=Math.ceil((y+pad)*scale),out=document.createElement("canvas");
-   out.width=canvas.width;out.height=h;
+   const h=Math.ceil((y+pad)*scale),out=document.createElement("canvas");out.width=canvas.width;out.height=h;
    const o=out.getContext("2d");o.drawImage(canvas,0,0,canvas.width,h,0,0,canvas.width,h);
-   // No side frame: only the horizontal dashed separators from the reference.
+   // Draw the border only after measuring the final receipt height.
+   o.save();o.scale(scale,scale);o.strokeStyle="#222";o.lineWidth=1.1;o.setLineDash([7,6]);o.strokeRect(7,7,W-14,(h/scale)-14);o.restore();
    resolve({data:out.toDataURL("image/png"),widthMm:mm[paper]||190});
   };
   qr.onerror=()=>reject(new Error("โหลด QR PromptPay ไม่สำเร็จ"));
