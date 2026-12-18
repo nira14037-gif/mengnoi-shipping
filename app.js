@@ -22,26 +22,38 @@ window.deleteRecord=id=>{if(confirm('ยืนยันลบใบส่งส�
 window.choosePrint=id=>{let p=prompt('พิมพ์รูปแบบใด? พิมพ์ a4, 58, 80 หรือ label','a4');if(p&&['a4','58','80','label'].includes(p.toLowerCase()))printRecord(id,p.toLowerCase());else if(p)alert('กรุณาเลือก a4, 58, 80 หรือ label')};
 function printRecord(id,paper){
  let x=records.find(r=>r.id===id);if(!x)return;
- let sender=`<div><b>${esc(settings.senderName)}</b><br>${esc(settings.senderPhone)}<br>${esc(settings.senderAddress).replace(/\n/g,'<br>')}</div>`;
+ const cat=`<svg class="cat-doodle" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 25 9 7l17 9q6-2 12 0l17-9-3 19q5 7 3 17-4 15-25 15T5 42q-2-10 7-17Z" fill="none" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M22 34h1m18 0h1M26 44q6 6 12 0M4 37l13 2m-12 5 13-1m42-6-13 2m12 5-13-1" stroke="#111" stroke-width="2.5" stroke-linecap="round"/><path d="m30 39 2-2 2 2-2 2Z" fill="#111"/></svg>`;
+ let sender=`<div><b>${esc(settings.senderName||'ร้านเหม่งน้อย แฮนด์เมด')}</b><br>${esc(settings.senderPhone||'088-972-8281')}<br>${esc(settings.senderAddress||'')}</div>`;
  let receiver=`<div><b>${esc(x.recipient)}</b><br>${esc(x.phone)}<br>${esc(x.address).replace(/\n/g,'<br>')}</div>`;
+ let productBlocks=x.items.map(a=>`<div class="product-block"><div class="product-name">${esc(a.name)}</div><div class="receipt-row"><span>จำนวน</span><span>${a.qty} ชิ้น</span></div><div class="receipt-row"><span>ราคา</span><span>${money(a.price)} / ชิ้น</span></div><div class="receipt-row total-row"><span>ยอดรวม</span><span>${money(a.qty*a.price)}</span></div></div>`).join('');
  let label=paper==='label';
- let items=x.items.map(a=>`<div class="receipt-row"><span>${esc(a.name)}<br><small>${a.qty} × ${money(a.price)}</small></span><b>${money(a.qty*a.price)}</b></div>`).join('');
- let payment=`<div class="payment"><div class="dash"></div><div class="cat-mark">♡ PromptPay ♡</div><img src="./promptpay-qr.png" alt="PromptPay QR Code"><div class="payment-detail"><b>ชื่อบัญชี:</b> นิรากร เกวียนวงษ์<br><b>เลขบัญชี:</b> 524-2-210-397<br><b>ธนาคาร:</b> กสิกรไทย<br><b>ชื่อไลน์:</b> เหม่งน้อย<br><b>เบอร์โทร:</b> 088-972-8281</div><div class="dash"></div><div class="thanks">♡ ขอบคุณที่อุดหนุนนะคะ ♡</div></div>`;
- let content=label?`<div class="paper-label"><div class="receipt-head">♡ ร้านเหม่งน้อย แฮนด์เมท ♡</div><div class="receipt-sub">ใบปะหน้าพัสดุ</div><div class="dash"></div><div class="label-block"><div class="label-heading">ผู้ส่ง / FROM</div><div class="label-address">${sender}</div></div><div class="label-block"><div class="label-heading">ผู้รับ / TO</div><div class="label-address">${receiver}</div></div><div class="p-section"><div class="p-row"><b>เลขออเดอร์</b><b>${esc(x.order)}</b></div><div class="p-row"><b>เลขพัสดุ</b><b>${esc(x.tracking||'-')}</b></div></div></div>`:
- `<div class="paper-${paper}">
- <div class="receipt-head">♡ ร้านเหม่งน้อย แฮนด์เมท ♡</div><div class="receipt-sub">ใบส่งสินค้า / ใบแจ้งยอดชำระ</div>
- <div class="dash"></div><div class="receipt-product">${esc(x.items.length===1?x.items[0].name:'รายการสินค้า')}</div>
- <div class="p-row"><b>เลขออเดอร์</b><span>${esc(x.order)}</span></div><div class="p-row"><b>วันที่</b><span>${esc(x.date)}</span></div>
- <div class="dash"></div><b>ผู้ส่ง</b>${sender}<div class="dash"></div><b>ผู้รับ</b>${receiver}
- <div class="dash"></div><b>รายการสินค้า</b>${items}
- <div class="receipt-row"><b>ยอดรวมทั้งสิ้น</b><b>${money(x.total)}</b></div>
- <div class="receipt-row"><span>เลขพัสดุ</span><b>${esc(x.tracking||'-')}</b></div><div class="receipt-row"><span>สถานะ</span><b>${esc(x.status)}</b></div>
- ${x.note?`<p>หมายเหตุ: ${esc(x.note)}</p>`:''}${payment}
+ let content=label
+ ? `<div class="paper-label"><div class="receipt-head">♡ ร้านเหม่งน้อย แฮนด์เมด ♡</div><div class="receipt-sub">ใบปะหน้าพัสดุ</div><div class="dash"></div><div class="label-block"><b>ผู้ส่ง</b>${sender}</div><div class="label-block"><b>ผู้รับ</b>${receiver}</div><div class="p-section"><div class="p-row"><b>เลขออเดอร์</b><b>${esc(x.order)}</b></div><div class="p-row"><b>เลขพัสดุ</b><b>${esc(x.tracking||'-')}</b></div></div></div>`
+ : `<div class="paper-${paper} receipt-wrap">
+ <div class="receipt-catline">${cat}<div class="receipt-head">♡ ร้านเหม่งน้อย แฮนด์เมด ♡</div>${cat}</div>
+ <div class="receipt-catline"><div class="receipt-sub">ใบส่งสินค้า / ใบแจ้งยอดชำระ</div></div>
+ <div class="dash"></div>
+ ${productBlocks}
+ <div class="receipt-row total-row"><span>ยอดรวมสุทธิ</span><span>${money(x.total)}</span></div>
+ <div class="dash"></div>
+ <div class="payment-detail">
+ <div>ชื่อบัญชี : นิรากร เกวียนวงษ์</div>
+ <div>เลขบัญชี : 524-2-210-397</div>
+ <div>ธนาคาร : กสิกรไทย</div>
+ <div>ชื่อไลน์ : เหม่งน้อย</div>
+ <div>เบอร์โทร : 088-972-8281</div>
+ </div>
+ <div class="dash"></div>
+ <div class="payment"><div style="font-size:1.15em">≽ PromptPay ≼</div><img src="./promptpay-qr.png" alt="QR PromptPay"></div>
+ <div class="thanks">${cat}<span>ขอบคุณที่อุดหนุนนะคะ ♡</span>${cat}</div>
+ <div class="dash"></div>
+ <div style="text-align:center;font-size:.85em;margin-top:5px">เลขที่ออเดอร์ ${esc(x.order)} · ${esc(x.date)}</div>
+ ${x.tracking?`<div style="text-align:center;font-size:.85em">เลขพัสดุ ${esc(x.tracking)}</div>`:''}
  </div>`;
  $('printArea').innerHTML=content;
  document.body.classList.add('printing');
  const img=$('printArea').querySelector('img');
- const doPrint=()=>{window.print();setTimeout(()=>document.body.classList.remove('printing'),600)};
+ const doPrint=()=>{window.print();setTimeout(()=>document.body.classList.remove('printing'),700)};
  if(img&&!img.complete)img.onload=doPrint;else doPrint();
 }
 window.printRecord=printRecord;
