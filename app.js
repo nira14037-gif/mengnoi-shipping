@@ -1,3 +1,4 @@
+
 const KEY='mengnoi_shipping_standalone_v1', SETTINGS='mengnoi_shipping_settings_v1';
 const $=id=>document.getElementById(id), today=()=>new Date().toISOString().slice(0,10);
 let records=[],settings={senderName:'ร้านเหม่งน้อย แฮนด์เมด',senderPhone:'',senderAddress:'',defaultPaper:'a4'};
@@ -78,7 +79,7 @@ function makeReceiptImage(x,paper){
    center("♡ ร้านเหม่งน้อย แฮนด์เมด ♡",fontSize+3,true);
    center("ใบปะหน้าพัสดุ",fontSize+1,true);dash();
    sectionLabel("ผู้ส่ง");
-   y=wrap(settings.senderName||"ร้านเหม่งน้อย แฮนด์เมด",pad,y,W-pad*2,fontSize,true);
+   y=wrap(settings.senderName||"คุณนิราภร เกวียนวงษ์",pad,y,W-pad*2,fontSize,true);
    y=wrap(settings.senderPhone||"088-972-8281",pad,y,W-pad*2);
    y=wrap(settings.senderAddress||"",pad,y,W-pad*2);dash();
    sectionLabel("ผู้รับ");
@@ -96,15 +97,15 @@ function makeReceiptImage(x,paper){
    items.forEach((it,i)=>{
     const name=String(it.name||"สินค้า");
     y=wrap(name,pad,y,W-pad*2,fontSize+1,true);
-    row("จำนวน",`${it.qty} ชิ้น`);
-    row("ราคา",`${money(it.price)} / ชิ้น`);
+    row("จำนวน",`${it.qty} ชุด`);
+    row("ราคา",`${money(it.price)} / ชุด`);
     row("ยอดรวม",money(it.qty*it.price),fontSize,true);
     if(i<items.length-1)solid();
    });
    dash();
    row("ยอดรวมสุทธิ",money(x.total),fontSize+2,true);
    dash();
-   sectionLabel("ชื่อบัญชี : นิรากร เกวียนวงษ์");
+   sectionLabel("ชื่อบัญชี : นิราภร เกวียนวงษ์");
    sectionLabel("เลขบัญชี : 524-2-210-397");
    sectionLabel("ธนาคาร : กสิกรไทย");
    sectionLabel("ชื่อไลน์ : เหม่งน้อย");
