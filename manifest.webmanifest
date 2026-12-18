@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "เหม่งน้อย – ใบส่งสินค้า",
+  "short_name": "ใบส่งสินค้า",
+  "description": "สร้างและพิมพ์ใบส่งสินค้า ใช้งานออฟไลน์",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff8f8",
+  "theme_color": "#e99caf",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
