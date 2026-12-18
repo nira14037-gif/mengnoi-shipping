@@ -90,7 +90,7 @@ function makeReceiptImage(x,paper){
    if(i<(x.items||[]).length-1)dash();
   });
   dash();row("ยอดรวมสุทธิ",money(x.total),fs+2,true);dash();
-  ["ชื่อบัญชี : นิรากร เกวียนวงษ์","เลขบัญชี : 524-2-210-397","ธนาคาร : กสิกรไทย","ชื่อไลน์ : เหม่งน้อย","เบอร์โทร : 088-972-8281"].forEach(t=>{y=wrap(t,pad,y,W-pad*2,fs,true);});
+  ["ชื่อบัญชี : นิราภร เกวียนวงษ์","เลขบัญชี : 524-2-210-397","ธนาคาร : กสิกรไทย","ชื่อไลน์ : เหม่งน้อย","เบอร์โทร : 088-972-8281"].forEach(t=>{y=wrap(t,pad,y,W-pad*2,fs,true);});
   dash();center("≽ PromptPay ≼",fs+1,true);
   const qr=new Image();
   qr.onload=()=>{
