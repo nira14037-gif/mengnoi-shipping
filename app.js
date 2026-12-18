@@ -19,140 +19,164 @@ function renderHistory(){let q=($('search')?.value||'').toLowerCase();let rows=r
 $('search').oninput=renderHistory;
 window.editRecord=id=>{let x=records.find(r=>r.id===id);if(!x)return;$('editId').value=x.id;$('shipDate').value=x.date;$('orderNo').value=x.order;$('recipient').value=x.recipient;$('recipientPhone').value=x.phone;$('recipientAddress').value=x.address;$('tracking').value=x.tracking;$('status').value=x.status;$('note').value=x.note;$('lines').innerHTML='';x.items.forEach(addLine);$('formTitle').textContent='แก้ไขใบส่งสินค้า';tab('create');window.scrollTo(0,0)};
 window.deleteRecord=id=>{if(confirm('ยืนยันลบใบส่งสินค้านี้?')){records=records.filter(r=>r.id!==id);save()}};
-window.choosePrint=id=>{let p=prompt('พิมพ์รูปแบบใด? พิมพ์ a4, 58, 80 หรือ label','a4');if(p&&['a4','58','80','label'].includes(p.toLowerCase()))printRecord(id,p.toLowerCase());else if(p)alert('กรุณาเลือก a4, 58, 80 หรือ label')};
+window.choosePrint=id=>{
+ const p=prompt('เลือกรูปแบบพิมพ์: a4, 58, 80 หรือ label\nlabel = ใบผู้ส่งและใบผู้รับ 2 ใบ ขนาด 58 × 85 มม.','a4');
+ if(p&&['a4','58','80','label'].includes(p.toLowerCase()))printRecord(id,p.toLowerCase());
+ else if(p)alert('กรุณาเลือก a4, 58, 80 หรือ label');
+};
 
 function makeReceiptImage(x,paper){
  return new Promise((resolve,reject)=>{
-  const mm={a4:190,"58":48,"80":72,label:100};
-  const width={a4:718,"58":181,"80":272,label:378}[paper]||718;
-  const scale=3, pad=paper==="58"?13:paper==="80"?18:34;
+  const mm={a4:190,"58":48,"80":72};
+  const width={a4:718,"58":181,"80":272}[paper]||718;
+  const scale=3,pad=paper==="58"?18:paper==="80"?25:42;
   const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
-  const W=width,HUGE=3200;
-  canvas.width=W*scale;canvas.height=HUGE*scale;
-  ctx.scale(scale,scale);
+  const W=width,HUGE=3400;
+  canvas.width=W*scale;canvas.height=HUGE*scale;ctx.scale(scale,scale);
   ctx.fillStyle="#fff";ctx.fillRect(0,0,W,HUGE);
   ctx.fillStyle="#111";ctx.strokeStyle="#111";ctx.textBaseline="top";
-  const fontFamily='"Arial","Leelawadee UI","Tahoma",sans-serif';
+  const family='"Arial","Leelawadee UI","Tahoma",sans-serif';
+  const fs=paper==="58"?11:paper==="80"?14:19,lineH=fs*1.55;
   let y=pad;
-  const fontSize=paper==="58"?12:paper==="80"?15:paper==="label"?17:20;
-  const lineH=fontSize*1.55;
-  function text(t,x,y,size=fontSize,bold=false,align="left"){
-   ctx.font=`${bold?"700":"400"} ${size}px ${fontFamily}`;
-   ctx.textAlign=align;ctx.fillText(String(t??""),x,y);
+  function txt(t,xx,yy,size=fs,bold=false,align="left"){
+   ctx.font=`${bold?"700":"400"} ${size}px ${family}`;ctx.textAlign=align;ctx.fillText(String(t??""),xx,yy);
   }
-  function wrap(t,x,y,maxW,size=fontSize,bold=false){
-   ctx.font=`${bold?"700":"400"} ${size}px ${fontFamily}`;
-   const words=String(t??"").split(/\s+/);let line="";
-   for(const word of words){
-    const test=line?line+" "+word:word;
-    if(ctx.measureText(test).width>maxW&&line){text(line,x,y,size,bold);y+=lineH;line=word;}
-    else line=test;
+  function wrap(t,xx,yy,maxW,size=fs,bold=false){
+   ctx.font=`${bold?"700":"400"} ${size}px ${family}`;
+   let words=String(t??"").split(/\s+/),line="";
+   for(let word of words){
+    let test=line?line+" "+word:word;
+    if(ctx.measureText(test).width>maxW && line){txt(line,xx,yy,size,bold);yy+=size*1.45;line="";}
+    if(ctx.measureText(word).width>maxW){
+     let part="";
+     for(const ch of word){
+      if(ctx.measureText(part+ch).width>maxW&&part){txt(part,xx,yy,size,bold);yy+=size*1.45;part=ch;}
+      else part+=ch;
+     }
+     line=part;
+    }else line=line?line+" "+word:word;
    }
-   if(line){text(line,x,y,size,bold);y+=lineH;}
-   return y;
+   if(line){txt(line,xx,yy,size,bold);yy+=size*1.45;}
+   return yy;
   }
   function dash(){
-   ctx.save();ctx.setLineDash([7,6]);ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(pad,y+3);ctx.lineTo(W-pad,y+3);ctx.stroke();ctx.restore();y+=16;
+   ctx.save();ctx.setLineDash([6,5]);ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(pad,y+2);ctx.lineTo(W-pad,y+2);ctx.stroke();ctx.restore();y+=14;
   }
-  function solid(){
-   ctx.beginPath();ctx.lineWidth=1;ctx.moveTo(pad,y+2);ctx.lineTo(W-pad,y+2);ctx.stroke();y+=12;
+  function row(l,r,size=fs,bold=false){
+   txt(l,pad,y,size,bold);txt(r,W-pad,y,size,bold,"right");y+=size*1.55;
   }
-  function cat(cx,cy,size){
-   ctx.save();ctx.translate(cx,cy);ctx.scale(size/64,size/64);
-   ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(12,25);ctx.lineTo(9,7);ctx.lineTo(26,16);ctx.quadraticCurveTo(32,13,38,16);ctx.lineTo(55,7);ctx.lineTo(52,26);ctx.quadraticCurveTo(63,40,53,52);ctx.quadraticCurveTo(32,66,11,52);ctx.quadraticCurveTo(1,40,12,25);ctx.stroke();
-   ctx.beginPath();ctx.arc(23,34,1.7,0,Math.PI*2);ctx.arc(41,34,1.7,0,Math.PI*2);ctx.fill();
-   ctx.beginPath();ctx.moveTo(29,41);ctx.lineTo(32,43);ctx.lineTo(35,41);ctx.stroke();
-   ctx.beginPath();ctx.arc(32,43,7,0.2,Math.PI-0.2);ctx.stroke();ctx.restore();
+  function center(t,size=fs,bold=false){txt(t,W/2,y,size,bold,"center");y+=size*1.5;}
+  function cat(cx,cy,s){
+   ctx.save();ctx.translate(cx,cy);ctx.scale(s/34,s/34);ctx.lineWidth=1.6;
+   ctx.beginPath();ctx.moveTo(7,13);ctx.lineTo(5,3);ctx.lineTo(14,8);ctx.quadraticCurveTo(17,6,20,8);ctx.lineTo(29,3);ctx.lineTo(27,14);ctx.quadraticCurveTo(34,23,27,29);ctx.quadraticCurveTo(17,35,7,29);ctx.quadraticCurveTo(1,23,7,13);ctx.stroke();
+   ctx.beginPath();ctx.arc(13,19,1,0,7);ctx.arc(22,19,1,0,7);ctx.stroke();ctx.beginPath();ctx.moveTo(15,24);ctx.lineTo(17,25);ctx.lineTo(19,24);ctx.stroke();ctx.restore();
   }
-  function center(t,size=fontSize,bold=false){
-   text(t,W/2,y,size,bold,"center");y+=size*1.55;
+  function frame(){
+   ctx.save();ctx.strokeStyle="#222";ctx.lineWidth=1.2;ctx.setLineDash([6,5]);ctx.strokeRect(7,7,W-14,Math.min(HUGE-14, y+pad-4));ctx.restore();
   }
-  function row(left,right,size=fontSize,bold=false){
-   text(left,pad,y,size,bold,"left");text(right,W-pad,y,size,bold,"right");y+=size*1.6;
-  }
-  function sectionLabel(t){
-   text(t,pad,y,fontSize,true);y+=lineH;
-  }
-
   if(paper==="label"){
-   center("♡ ร้านเหม่งน้อย แฮนด์เมด ♡",fontSize+3,true);
-   center("ใบปะหน้าพัสดุ",fontSize+1,true);dash();
-   sectionLabel("ผู้ส่ง");
-   y=wrap(settings.senderName||"ร้านเหม่งน้อย แฮนด์เมด",pad,y,W-pad*2,fontSize,true);
-   y=wrap(settings.senderPhone||"088-972-8281",pad,y,W-pad*2);
-   y=wrap(settings.senderAddress||"",pad,y,W-pad*2);dash();
-   sectionLabel("ผู้รับ");
-   y=wrap(x.recipient,pad,y,W-pad*2,fontSize,true);
-   y=wrap(x.phone,pad,y,W-pad*2);
-   y=wrap(x.address,pad,y,W-pad*2);dash();
-   row("เลขออเดอร์",x.order,fontSize,true);
-   row("เลขพัสดุ",x.tracking||"-",fontSize,true);
-  }else{
-   cat(pad+13,y+13,26);cat(W-pad-13,y+13,26);
-   center("♡ ร้านเหม่งน้อย แฮนด์เมด ♡",fontSize+2,true);
-   center("ใบส่งสินค้า / ใบแจ้งยอดชำระ",fontSize);
-   dash();
-   const items=x.items||[];
-   items.forEach((it,i)=>{
-    const name=String(it.name||"สินค้า");
-    y=wrap(name,pad,y,W-pad*2,fontSize+1,true);
-    row("จำนวน",`${it.qty} ชิ้น`);
-    row("ราคา",`${money(it.price)} / ชิ้น`);
-    row("ยอดรวม",money(it.qty*it.price),fontSize,true);
-    if(i<items.length-1)solid();
-   });
-   dash();
-   row("ยอดรวมสุทธิ",money(x.total),fontSize+2,true);
-   dash();
-   sectionLabel("ชื่อบัญชี : นิรากร เกวียนวงษ์");
-   sectionLabel("เลขบัญชี : 524-2-210-397");
-   sectionLabel("ธนาคาร : กสิกรไทย");
-   sectionLabel("ชื่อไลน์ : เหม่งน้อย");
-   sectionLabel("เบอร์โทร : 088-972-8281");
-   dash();
-   center("≽ PromptPay ≼",fontSize+1,true);
-   const qr=new Image();
-   qr.onload=()=>{
-    const qrSize=Math.min(W-pad*2,paper==="58"?145:paper==="80"?205:280);
-    ctx.drawImage(qr,(W-qrSize)/2,y,qrSize,qrSize);y+=qrSize+12;
-    cat(pad+13,y+12,25);cat(W-pad-13,y+12,25);
-    center("ขอบคุณที่อุดหนุนนะคะ ♡",fontSize+1,true);
-    dash();
-    center(`เลขที่ออเดอร์ ${x.order} · ${x.date}`,fontSize-1);
-    if(x.tracking)center(`เลขพัสดุ ${x.tracking}`,fontSize-1);
-    finish();
-   };
-   qr.onerror=()=>reject(new Error("ไม่สามารถโหลดภาพ QR PromptPay ได้"));
-   qr.src="./promptpay-qr.png";
+   reject(new Error("โปรดใช้ตัวสร้างฉลากแยกสองใบ"));
    return;
   }
-  finish();
-
-  function finish(){
-   const finalHeight=Math.ceil((y+pad)*scale);
-   const out=document.createElement("canvas");
-   out.width=canvas.width;out.height=finalHeight;
-   out.getContext("2d").drawImage(canvas,0,0,canvas.width,finalHeight,0,0,canvas.width,finalHeight);
+  // Header illustrations sit above the text area, never over the lettering.
+  center("♡ ร้านเหม่งน้อย แฮนด์เมด ♡",fs+2,true);
+  center("ใบส่งสินค้า / ใบแจ้งยอดชำระ",fs,false);
+  dash();
+  (x.items||[]).forEach((it,i)=>{
+   y=wrap(it.name||"สินค้า",pad,y,W-pad*2,fs+1,true);
+   row("จำนวน",`${it.qty} ชิ้น`);
+   row("ราคา",`${money(it.price)} / ชิ้น`);
+   row("ยอดรวม",money(it.qty*it.price),fs+1,true);
+   if(i<(x.items||[]).length-1)dash();
+  });
+  dash();row("ยอดรวมสุทธิ",money(x.total),fs+2,true);dash();
+  ["ชื่อบัญชี : นิรากร เกวียนวงษ์","เลขบัญชี : 524-2-210-397","ธนาคาร : กสิกรไทย","ชื่อไลน์ : เหม่งน้อย","เบอร์โทร : 088-972-8281"].forEach(t=>{y=wrap(t,pad,y,W-pad*2,fs,true);});
+  dash();center("≽ PromptPay ≼",fs+1,true);
+  const qr=new Image();
+  qr.onload=()=>{
+   const q=Math.min(W-pad*2,paper==="58"?115:paper==="80"?190:270);
+   ctx.drawImage(qr,(W-q)/2,y,q,q);y+=q+10;
+   center("ขอบคุณที่อุดหนุนนะคะ ♡",fs+1,true);
+   dash();center(`เลขที่ออเดอร์ ${x.order} · ${x.date}`,Math.max(8,fs-1));
+   if(x.tracking)center(`เลขพัสดุ ${x.tracking}`,Math.max(8,fs-1));
+   const h=Math.ceil((y+pad)*scale),out=document.createElement("canvas");out.width=canvas.width;out.height=h;
+   const o=out.getContext("2d");o.drawImage(canvas,0,0,canvas.width,h,0,0,canvas.width,h);
+   // Draw the border only after measuring the final receipt height.
+   o.save();o.scale(scale,scale);o.strokeStyle="#222";o.lineWidth=1.1;o.setLineDash([7,6]);o.strokeRect(7,7,W-14,(h/scale)-14);o.restore();
    resolve({data:out.toDataURL("image/png"),widthMm:mm[paper]||190});
-  }
+  };
+  qr.onerror=()=>reject(new Error("โหลด QR PromptPay ไม่สำเร็จ"));
+  qr.src="./promptpay-qr.png";
  });
 }
-function printRecord(id,paper){
- let x=records.find(r=>r.id===id);if(!x)return;
- makeReceiptImage(x,paper).then(result=>{
-  const area=$("printArea");
-  area.innerHTML="";
-  const img=document.createElement("img");
-  img.alt="ใบเสร็จร้านเหม่งน้อย";
-  img.style.cssText=`display:block;width:${paper==="a4"?"190mm":result.widthMm+"mm"};max-width:100%;height:auto;margin:0 auto`;
-  img.onload=()=>setTimeout(()=>window.print(),150);
-  img.onerror=()=>{document.body.classList.remove("printing");alert("ไม่สามารถเตรียมภาพใบเสร็จสำหรับพิมพ์ได้");};
-  area.appendChild(img);
-  document.body.classList.add("printing");
-  img.src=result.data;
-  setTimeout(()=>document.body.classList.remove("printing"),5000);
- }).catch(err=>alert("สร้างภาพใบเสร็จไม่สำเร็จ: "+err.message));
+
+function makeAddressLabel(x,kind){
+ return new Promise(resolve=>{
+  const W=219,H=321,S=3,p=18,c=document.createElement("canvas"),ctx=c.getContext("2d");
+  c.width=W*S;c.height=H*S;ctx.scale(S,S);ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#111";ctx.strokeStyle="#111";ctx.textBaseline="top";
+  const f='"Arial","Leelawadee UI","Tahoma",sans-serif';
+  function t(v,xx,yy,z,b=false,a="left"){ctx.font=`${b?"700":"400"} ${z}px ${f}`;ctx.textAlign=a;ctx.fillText(String(v||""),xx,yy);}
+  function wrap(v,yy,z,b=false){
+   const max=W-p*2;ctx.font=`${b?"700":"400"} ${z}px ${f}`;
+   let line="",words=String(v||"").split(/\s+/);
+   for(let word of words){
+    let test=line?line+" "+word:word;
+    if(ctx.measureText(test).width>max&&line){t(line,p,yy,z,b);yy+=z*1.35;line=word;}else line=test;
+   }
+   if(line){t(line,p,yy,z,b);yy+=z*1.35;}return yy;
+  }
+  // Dashed border and small corner sprigs are deliberately outside the text safe zone.
+  ctx.save();ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(5,5,W-10,H-10);ctx.restore();
+  function sprig(x0,y0,flipX,flipY){
+   ctx.save();ctx.translate(x0,y0);ctx.scale(flipX,flipY);ctx.lineWidth=1.1;
+   ctx.beginPath();ctx.moveTo(0,22);ctx.quadraticCurveTo(3,10,18,0);ctx.stroke();
+   for(let k=0;k<3;k++){let yy=5+k*6;ctx.beginPath();ctx.ellipse(5+k*4,yy,2,4,-.6,0,Math.PI*2);ctx.stroke();}
+   ctx.restore();
+  }
+  sprig(10,10,1,1);sprig(W-10,10,-1,1);sprig(10,H-10,1,-1);sprig(W-10,H-10,-1,-1);
+  // Ribbon header
+  const ribbonY=28;ctx.beginPath();ctx.moveTo(22,ribbonY+5);ctx.lineTo(9,ribbonY+2);ctx.lineTo(16,ribbonY+17);ctx.lineTo(9,ribbonY+31);ctx.lineTo(22,ribbonY+27);ctx.lineTo(W-22,ribbonY+27);ctx.lineTo(W-9,ribbonY+31);ctx.lineTo(W-16,ribbonY+17);ctx.lineTo(W-9,ribbonY+2);ctx.lineTo(W-22,ribbonY+5);ctx.closePath();ctx.stroke();
+  t("♡",W/2,9,17,true,"center");t("ร้านเหม่งน้อย แฮนด์เมด",W/2,ribbonY+8,13,true,"center");
+  const isSender=kind==="sender", label=isSender?"ผู้ส่ง":"ผู้รับ";
+  const name=isSender?(settings.senderName||"ร้านเหม่งน้อย แฮนด์เมด"):x.recipient;
+  const phone=isSender?(settings.senderPhone||"088-972-8281"):x.phone;
+  const address=isSender?(settings.senderAddress||""):x.address;
+  let y=82;
+  t(isSender?"□ ผู้ส่ง":"⌂ ผู้รับ",p,y,17,true);t(phone,W-p,y-1,17,true,"right");y+=36;
+  y=wrap(name,y,18,true);y+=8;
+  y=wrap(address,y,13,false);y+=7;
+  ctx.save();ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(p,y);ctx.lineTo(W-p,y);ctx.stroke();ctx.restore();y+=10;
+  if(!isSender){y=wrap("เลขออเดอร์ "+x.order,y,9,true);y=wrap("เลขพัสดุ "+(x.tracking||"-"),y,9,false);}
+  t("ร้านเหม่งน้อย แฮนด์เมด",W/2,H-24,10,true,"center");
+  resolve(c.toDataURL("image/png"));
+ });
 }
+
+function printRecord(id,paper){
+ const x=records.find(r=>r.id===id);if(!x)return;
+ const area=$("printArea");area.innerHTML="";
+ document.body.classList.add("printing");
+ if(paper==="label"){
+  Promise.all([makeAddressLabel(x,"sender"),makeAddressLabel(x,"receiver")]).then(images=>{
+   images.forEach((src,i)=>{
+    const page=document.createElement("div");page.className="label-page";
+    const img=document.createElement("img");img.src=src;img.alt=i===0?"ใบผู้ส่ง":"ใบผู้รับ";
+    page.appendChild(img);area.appendChild(page);
+   });
+   setTimeout(()=>window.print(),250);
+  }).catch(err=>{document.body.classList.remove("printing");alert("สร้างใบปะหน้าไม่สำเร็จ: "+err.message);});
+  return;
+ }
+ makeReceiptImage(x,paper).then(result=>{
+  const img=document.createElement("img");img.alt="ใบเสร็จร้านเหม่งน้อย";
+  img.style.cssText=`display:block;width:${result.widthMm}mm;height:auto;max-width:100%;margin:0 auto`;
+  img.onload=()=>setTimeout(()=>window.print(),150);
+  img.onerror=()=>{document.body.classList.remove("printing");alert("เตรียมภาพพิมพ์ไม่สำเร็จ");};
+  area.appendChild(img);img.src=result.data;
+ }).catch(err=>{document.body.classList.remove("printing");alert("สร้างภาพใบเสร็จไม่สำเร็จ: "+err.message);});
+}
+
 window.printRecord=printRecord;
 $('saveSettings').onclick=()=>{settings={senderName:$('senderName').value.trim(),senderPhone:$('senderPhone').value.trim(),senderAddress:$('senderAddress').value.trim(),defaultPaper:$('defaultPaper').value};localStorage.setItem(SETTINGS,JSON.stringify(settings));renderHistory();alert('บันทึกข้อมูลผู้ส่งแล้ว')};
 function fillSettings(){$('senderName').value=settings.senderName;$('senderPhone').value=settings.senderPhone;$('senderAddress').value=settings.senderAddress;$('defaultPaper').value=settings.defaultPaper}
